@@ -31,6 +31,13 @@ fails. Importing `nasa_rag.web` alone does not load the retriever or call models
 Cold startup can request document embeddings; questions run the existing model
 pipeline. Live smoke checks therefore require authorization for model calls.
 
+If OpenAI rejects credentials during initialization, startup fails with
+`OpenAI credentials are expired or invalid. Update OPENAI_API_KEY and redeploy.`
+The nested provider exception details are omitted from the startup traceback.
+The adapter adds no authentication retries; Railway's restart policy controls
+subsequent process starts. No separate key-validation request is made, so a
+startup that reuses cached embeddings does not verify credentials with OpenAI.
+
 After startup, check readiness without invoking any model:
 
 ```sh

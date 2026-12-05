@@ -117,6 +117,22 @@ def public_failure(error: Exception) -> tuple[int, dict[str, str]]:
     return 500, {"code": "internal_error", "message": "Unable to answer the question."}
 
 
+def is_authentication_failure(error: Exception) -> bool:
+    """Recognize OpenAI authentication failures through adapter wrappers."""
+    from openai import AuthenticationError
+
+    seen: set[int] = set()
+    current: BaseException | None = error
+    while current is not None and id(current) not in seen:
+        seen.add(id(current))
+        if isinstance(current, AuthenticationError):
+            return True
+        current = current.__cause__ or (
+            None if current.__suppress_context__ else current.__context__
+        )
+    return False
+
+
 def load_pipeline() -> Pipeline:
     """Initialize the existing pipeline at server startup."""
     if not os.environ.get("OPENAI_API_KEY", "").strip():
@@ -138,6 +154,11 @@ def load_pipeline() -> Pipeline:
         retriever = Retriever(data_directory(), cache_directory=cache)
         retriever.load()
     except Exception as error:
+        if is_authentication_failure(error):
+            raise RuntimeError(
+                "OpenAI credentials are expired or invalid. "
+                "Update OPENAI_API_KEY and redeploy."
+            ) from None
         raise RuntimeError(
             "Unable to initialize the API retriever and cache."
         ) from error

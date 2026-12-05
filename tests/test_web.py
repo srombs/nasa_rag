@@ -299,6 +299,61 @@ def test_default_startup_aborts_on_cache_or_retriever_failure(
         pytest.fail("Server accepted requests after initialization failure")
 
 
+@pytest.mark.parametrize("error_code", ["expired_secret_key", "invalid_api_key"])
+def test_startup_authentication_failure_has_actionable_error_without_provider_details(
+    monkeypatch, tmp_path, caplog, error_code
+):
+    import traceback
+
+    import httpx
+    import openai
+
+    from nasa_rag import paths
+
+    data = tmp_path / "data"
+    data.mkdir()
+    (data / "example.txt").write_text("A NASA document.")
+    monkeypatch.setattr(paths, "data_directory", lambda: data)
+    monkeypatch.setenv("OPENAI_API_KEY", "mock-key")
+    cache = tmp_path / "cache"
+    monkeypatch.setenv("NASA_RAG_CACHE_DIR", str(cache))
+    monkeypatch.setenv("NASA_RAG_COST_LOG_PATH", str(tmp_path / "costs.jsonl"))
+    calls = []
+    provider_detail = "private-provider-detail"
+
+    def reject(request):
+        calls.append(request.url.path)
+        return httpx.Response(
+            401,
+            json={
+                "error": {
+                    "message": provider_detail,
+                    "type": "invalid_request_error",
+                    "code": error_code,
+                }
+            },
+        )
+
+    with openai.OpenAI(
+        api_key="mock-key",
+        http_client=httpx.Client(transport=httpx.MockTransport(reject)),
+    ) as provider:
+        monkeypatch.setattr(openai, "OpenAI", lambda: provider)
+        with pytest.raises(RuntimeError) as failure, TestClient(web.create_app()):
+            pytest.fail("Server accepted requests with invalid OpenAI credentials")
+
+    assert str(failure.value) == (
+        "OpenAI credentials are expired or invalid. "
+        "Update OPENAI_API_KEY and redeploy."
+    )
+    assert calls == ["/v1/embeddings"]
+    assert not list(cache.rglob("*.json"))
+    rendered = "".join(traceback.format_exception(failure.value))
+    assert provider_detail not in rendered + caplog.text
+    assert "AuthenticationError" not in rendered
+    assert "EmbeddingError" not in rendered
+
+
 def test_uninitialized_app_does_not_report_health_or_accept_questions():
     client = TestClient(web.create_app(lambda: lambda question: question))
     assert client.get("/health").status_code == 503
