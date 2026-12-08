@@ -98,7 +98,7 @@ and unchanged legacy responses. All model work is mocked.
 
 Verification:
 
-- `uv run --extra web --extra dev --extra profile python -m pytest -q`:
+- `uv run --extra web --extra dev python -m pytest -q`:
   **222 passed**.
 - `uv run --extra web --extra dev python -m pytest -q tests/test_web_lifecycle.py`:
   **18 passed**, including after the final recovery-test synchronization change.

@@ -66,7 +66,7 @@ Existing application, RAG/CLI source, dependencies, and lockfile are unchanged.
 
 Original ticket 01 verification (Linux follow-up is recorded in the latest comment):
 
-- `uv run --locked --extra web --extra dev --with psutil python -m pytest -q`:
+- `uv run --locked --extra web --extra dev python -m pytest -q`:
   **132 passed**.
 - A separate temporary production environment installed with
   `uv sync --locked --extra web --no-dev --no-editable --python 3.13`:

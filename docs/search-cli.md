@@ -1,6 +1,6 @@
 # Search CLI and logging reference
 
-Recorded on 2026-11-06 from the current implementation. This guide covers the
+Updated on 2026-12-06 from the current implementation. This guide covers the
 regular search CLI; evaluation runners have their own arguments.
 
 Both entry points run the same CLI and accept the same arguments:
@@ -12,15 +12,16 @@ uv run python semantic_search.py "What powers the ISS?" --generate-answer
 
 ## Default search behavior
 
-A plain search loads the corpus and indexes, rewrites the question with a model,
-embeds the rewritten query, and searches FAISS. It prints the original question
-and matching chunk scores and references. It does not generate an answer unless
-`--generate-answer` is supplied.
+A plain search loads the corpus and indexes, then runs the hybrid pipeline:
+retrieval planning, FAISS semantic search, BM25 keyword search, reciprocal rank
+fusion (RRF), and model reranking. RRF combines the two search rankings.
+The planner supplies the rewritten search query and an optional source restriction.
+Reranking and answer generation use the original question.
 
-`--both-searches` runs retrieval planning, FAISS and BM25 search, reciprocal rank
-fusion (RRF), and model reranking. The planner supplies the rewritten search query
-and an optional source restriction. Reranking and answer generation use the
-original question.
+The CLI prints the plan and all rankings. Add `--generate-answer` to generate
+an answer from the reranked passages. Use `--faiss-search` or `--bm25-search`
+to run a single method without planning, fusion, or reranking.
+Single-method searches still rewrite the question with a model.
 
 ## CLI arguments
 
@@ -31,12 +32,12 @@ original question.
 | `--overlap-size N` | `20` | Words shared between adjacent chunks. Must be nonnegative and smaller than chunk size. Also affects cache selection. |
 | `--top-k N` | `30` | Number of returned FAISS or BM25 results. In hybrid mode, controls those two printed lists; fusion and reranking still use ten candidates. |
 | `--generate-answer` | Off | Generates an answer using the original question and retrieved chunks. Hybrid mode uses the reranked chunks. |
-| `--bm25-search` | Off | Uses keyword-based BM25 instead of FAISS. Skips query embedding, but still calls the query rewriter. Shared startup can still embed uncached documents. |
-| `--both-searches` | Off | Runs retrieval planning, FAISS, BM25, RRF, and model reranking. Prints every ranking. Add `--generate-answer` to generate an answer too. |
-| `--source-file NAME` | All sources | Restricts results to a loaded filename such as `iss.txt`. Overrides the planner's source filter in hybrid mode. Does not restrict initial corpus loading. |
+| `--faiss-search` | Off | Uses only FAISS semantic search. Rewrites and embeds the query. Skips fusion and reranking. |
+| `--bm25-search` | Off | Uses only BM25 keyword search. Rewrites the query, but skips query embedding, fusion, and reranking. Shared startup can still embed uncached documents. |
+| `--source-file NAME` | Planner-selected in hybrid mode; all sources otherwise | Restricts results to a loaded filename such as `iss.txt`. Overrides the planner's source filter in hybrid mode. Does not restrict initial corpus loading. |
 | `-h`, `--help` | — | Prints help and exits without running a search. |
 
-`--bm25-search` and `--both-searches` are mutually exclusive. There are no CLI
+`--faiss-search` and `--bm25-search` are mutually exclusive. There are no CLI
 arguments for selecting the model, changing the ten RRF candidates, or disabling
 query rewriting/planning.
 
@@ -44,18 +45,34 @@ In hybrid mode, fusion uses the full eligible FAISS and BM25 rankings before
 selecting ten candidates; `--top-k` only limits the two printed base rankings.
 The CLI uses RRF constant `60`.
 
+The regular search CLI defaults to 100 words per chunk and 20 overlapping words.
+Use `--chunk-size` and `--overlap-size` to experiment with other settings.
+
+### Migration from the previous CLI
+
+Remove `--both-searches` from existing commands; hybrid search is now the default.
+Add `--faiss-search` to commands that must retain the previous FAISS-only default.
+Hybrid search adds planning and reranking model calls, so plain searches can
+take longer and cost more.
+
 ## Examples
+
+Experiment with larger chunks and more overlap:
+
+```sh
+uv run nasa-rag "What powers the ISS?" --chunk-size 200 --overlap-size 50
+```
 
 Retrieve the top three FAISS matches:
 
 ```sh
-uv run nasa-rag "What powers the ISS?" --top-k 3
+uv run nasa-rag "What powers the ISS?" --faiss-search --top-k 3
 ```
 
 Generate an answer from FAISS results:
 
 ```sh
-uv run nasa-rag "What powers the ISS?" --generate-answer
+uv run nasa-rag "What powers the ISS?" --faiss-search --generate-answer
 ```
 
 Use BM25 with a source restriction:
@@ -68,7 +85,6 @@ Run the full hybrid pipeline and generate an answer:
 
 ```sh
 uv run nasa-rag "What powers the ISS?" \
-  --both-searches \
   --generate-answer \
   --source-file iss.txt
 ```
@@ -89,7 +105,7 @@ Pipeline events appear as follows:
 - **FAISS index:** logs loading, writing, or rebuilding its cache; warns about
   unreadable cache files.
 - **Query rewriting:** logs the original query sent to the model and receipt of
-  the response. The default mode does not print the rewritten query.
+  the response. Single-method modes do not print the rewritten query.
 - **Hybrid search:** logs the planner's input and returned plan, plus request and
   response messages identifying each reranked source/chunk. Prints the rewritten
   query, effective source filter, FAISS and BM25 scores, RRF scores and source

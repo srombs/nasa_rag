@@ -46,7 +46,7 @@ outcomes use the public HTTP adapter via TestClient. Existing lifecycle tests
 cover exact queue bounds, transport loss, detachment and late worker behavior.
 
 ```sh
-uv sync --locked --extra web --extra dev --extra profile
+uv sync --locked --extra web --extra dev
 uv run --no-sync python -m pytest -q tests/test_stream_contract.py
 ```
 

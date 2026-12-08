@@ -157,19 +157,8 @@ of the chosen revision and configuration.
 
 ### Capacity, region, sleep, and budget choices
 
-Ticket 02's [Linux measurements and raw report](container-verification.md#memory-observations-and-limits)
-show roughly **197 MiB worker idle RSS**, **212 MiB worker question peak**,
-**261 MiB container loaded idle**, and **276 MiB container question peak**.
-Container values include the test probe and page cache. They represent two short
-synthetic warm-cache runs, not empty-cache ingestion, real provider traffic,
-sustained load, Railway billing, or a measured production minimum.
-
-Choose a memory limit with headroom above that container peak; a 256 MiB cap is
-already below the observed mock peak. A **512 MiB initial trial** is an operator
-option, not a proven capacity requirement. Record the chosen CPU/memory limits,
-observe Railway startup and loaded idle memory, and adjust for actual peaks or
-OOM exits. A live question peak remains pending unless separately authorized.
-Do not substitute cache file sizes or macOS RSS for container capacity.
+Record the chosen CPU and memory limits. Use Railway's service metrics to
+review startup and request usage, then adjust limits with headroom for peaks.
 
 Choose one available region and record it. Keep a future same-environment server
 proxy's location in mind. A volume follows its service's region; later region
@@ -185,6 +174,45 @@ the operator's **Compute Usage** email alert and optional hard limit. No amount
 has been agreed. A hard limit can take other workloads in that workspace offline.
 Railway compute controls (and its separate Agent Usage controls) do not cap this
 app's external OpenAI charges. See [cost control](https://docs.railway.com/pricing/cost-control).
+
+### Rough monthly Railway hosting budget
+
+Historical rates checked on **2026-10-30 UTC** are retained for planning context.
+Confirm current rates on [Railway's pricing page](https://docs.railway.com/pricing/plans#resource-usage-pricing)
+before setting a budget.
+
+| Resource | Historical rate | Input to the estimate |
+| --- | --- | --- |
+| RAM | $10 per GB-month | Average billed memory over the month |
+| CPU | $20 per vCPU-month | Average CPU consumption, not the CPU limit |
+| Persistent volume | $0.15 per GB-month | Average billed stored data |
+| Network egress | $0.05 per GB | Outbound data during the month |
+
+Using those rates, illustrative monthly resource usage is:
+
+```text
+resource usage = 10 × average RAM GB
+               + 20 × average vCPU
+               + 0.15 × average stored GB
+               + 0.05 × outbound GB per month
+```
+
+These scenarios use decimal GB. All inputs are assumptions, not measured
+deployment usage. A configured memory limit is not the average billed memory.
+
+| Scenario | Average RAM, GB | Average vCPU | Stored GB | Egress GB/month | Resource usage/month | Hobby total/month |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Moderate assumed usage | 0.5 | 0.05 | 1 | 5 | $6.40 | $6.40 |
+| Larger assumed usage | 1.0 | 0.10 | 1 | 5 | $12.40 | $12.40 |
+
+At the recorded rates, Hobby had a $5 monthly minimum with $5 of included usage.
+For an otherwise empty workspace, the simplified total was
+`max($5, resource usage)`, before tax, add-ons, and other credits.
+Included usage is shared across the workspace.
+See [Railway's billing explanation](https://docs.railway.com/pricing/understanding-your-bill#how-railway-billing-works).
+
+OpenAI calls, portfolio hosting, other services, backups, and taxes are outside
+these totals. Use actual deployment usage to refine the assumptions.
 
 ## Verify privately, then restart against the same volume
 

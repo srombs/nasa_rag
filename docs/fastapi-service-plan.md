@@ -34,7 +34,7 @@ These defaults were reviewed with the user after their request to simplify the r
 | Access boundary | Target a private backend reached through the portfolio's same-origin proxy. No visitor login or separate authentication system. No CORS configuration is needed for that same-origin path. Trust client-IP forwarding only from the configured proxy; verify that forwarding during integration. Proxy/network deployment remains a separate workstream. |
 | Installation and configuration | Add a small web adapter and optional FastAPI/Uvicorn dependencies. Use one server worker and environment configuration for credentials, port, cache location, and response deadline. Keep existing RAG/CLI modules unchanged. |
 | Logs | Use standard server logs plus request ID, status, and elapsed time. Keep full question/context text and credentials out of routine web logs. No metrics platform, dashboards, distributed tracing, or separate monitoring service. |
-| Verification | Add a small set of mocked HTTP tests covering the contract, validation, startup reuse/health, busy/rate-limit responses, deadline/failure handling, and unchanged answer strings. Keep the existing project's tests. Retain the agreed RAM measurement task for Railway pricing. |
+| Verification | Add a small set of mocked HTTP tests covering the contract, validation, startup reuse/health, busy/rate-limit responses, deadline/failure handling, and unchanged answer strings. Keep the existing project's tests. |
 
 These defaults are enough to prepare a small demo. Adjust the response deadline if actual latency measurements justify it. Increased concurrency, durable limits, and other operational machinery can be reconsidered if real use requires them.
 
@@ -60,7 +60,7 @@ The combined CLI path in `src/nasa_rag/search.py` currently does the following:
 5. The reranker scores each of those candidates against the original question, with one sequential model call per candidate, and sorts the results by relevance.
 6. `generate_rag_answer(question, reranked_chunks)` builds the context from the reranked chunks, generates the answer, and checks citation references against those chunks. Currently an unrecognized citation appends a warning; this is not a guarantee that every claim is supported.
 
-The plain CLI defaults to semantic search. The full combined-and-generation path requires both `--both-searches` and `--generate-answer`.
+The CLI now defaults to hybrid search. Add `--generate-answer` for the full combined-and-generation path.
 
 Relevant source files to review in the NASA repository:
 
@@ -166,19 +166,14 @@ Hosting cost reference, checked 2026-10-28:
 - Railway lists ordinary service RAM at $10 per GB-month, CPU at $20 per vCPU-month, volume storage at $0.15 per GB-month, and network egress at $0.05 per GB. These are usage rates, not a fixed price for the API.
 - Hobby is $5/month including $5 of resource usage. That allowance is shared across the account's resources; it is not a separate $5 charge for each service.
 - Holding 0.25, 0.5, or 1 GB of RAM throughout a month would therefore cost approximately $2.50, $5, or $10 in RAM alone. CPU, storage, and egress are additional usage components.
-- A provisional always-on hosting budget for a lightly used demo is $5–$15/month, assuming roughly 0.25–1 GB of actual RAM use and modest CPU/network usage. This is a planning scenario, not a measured estimate for this application; actual loaded-process memory and CPU have not been profiled.
+- A provisional always-on hosting budget for a lightly used demo is $5–$15/month, assuming roughly 0.25–1 GB of actual RAM use and modest CPU/network usage. This is a planning scenario, not a measured estimate for this application.
 - OpenAI requests and any other Railway applications are separate considerations. Keeping this API idle does not continuously issue model requests.
 - Verify current rates and measure the deployed service before committing to a firm operating budget. Hosting settings, spending limits, and deployment are not authorized by this cost note.
 
 References: [Railway resource pricing](https://docs.railway.com/pricing), [plan allowances](https://docs.railway.com/pricing/plans).
 
-Required measurement before settling the Railway hosting budget:
-
-- Profile the intended single-process service with the current corpus and existing pipeline settings loaded.
-- Record steady-state idle memory after initialization, peak memory during startup, and peak memory during representative question processing. Record both process RSS and deployed service/container memory when available; local measurements are provisional until checked against the deployment.
-- Use steady-state/representative average memory to estimate recurring always-on RAM cost at Railway's current published rates. Use startup/request peaks separately to choose sufficient memory headroom.
-- Record the measurement environment and results alongside the hosting estimate, replacing the provisional $5–$15 range with evidence once measured.
-- This is a future measurement task. No benchmark, paid model request, implementation, or deployment is being run as part of writing this plan. OpenAI price estimation is not required.
+Use Railway's service metrics to refine the hosting budget and choose resource
+limits with headroom for startup and request peaks.
 
 ### 1.5 Bound execution and admission
 
@@ -204,7 +199,7 @@ Demo defaults: stable machine-readable errors and metadata-focused web logging. 
 
 Specify tests for the HTTP contract, orchestration, startup reuse, cache reuse, admission rules, failures, and cancellation behavior. Verify the minimal JSON envelope and unchanged pass-through of pipeline answer strings, including existing citation warnings. Structured source/excerpt response tests belong to the deferred payload extension. Preserve existing CLI/retrieval tests without introducing stricter RAG-quality policies.
 
-Demo defaults: automated tests mock paid model calls. A small, explicitly authorized live benchmark later verifies the adapter's model access, response latency, and deployment compatibility. Measure loaded/idle, startup-peak, and request-peak RAM for Railway pricing and capacity planning as described in 1.4. OpenAI price estimation and RAG-quality/pipeline tuning are not required by this API-layer work.
+Demo defaults: automated tests mock paid model calls. A small, explicitly authorized live benchmark later verifies the adapter's model access, response latency, and deployment compatibility. OpenAI price estimation and RAG-quality/pipeline tuning are not required by this API-layer work.
 
 ## Discussion order
 

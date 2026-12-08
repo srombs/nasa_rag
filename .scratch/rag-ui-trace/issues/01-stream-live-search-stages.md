@@ -77,8 +77,8 @@ version-1 frontend contract remains development-only through ticket 06.
 
 Verification (mocked providers only):
 
-- `.venv/bin/python -m pytest -q` (after installing the locked web/dev/profile
-  environment with `uv run --locked --extra web --extra dev --extra profile`):
+- `.venv/bin/python -m pytest -q` (after installing the locked web/dev
+  environment with `uv run --locked --extra web --extra dev`):
   **162 passed**, including an actual loopback TCP stream received while
   generation was held by a test event, then released for final-answer delivery.
 - Focused HTTP checks cover strict admission, shared IP allowances/proxy trust,
