@@ -21,8 +21,8 @@ been supplied to this tracker.
 
 ## Current state
 
-- The existing FastAPI adapter, request controls, and provisional local runtime
-  verification are complete. See the [resolved API tickets](../fastapi-demo/README.md).
+- The existing FastAPI adapter and request controls are complete.
+  See the [resolved API tickets](../fastapi-demo/README.md).
 - The Docker/Railway requirements and this ticket breakdown are written.
 - Ticket 01 provides Docker packaging, build-context exclusions, an environment
   example, and [local Docker instructions](../../docs/docker.md). Existing tests
@@ -30,8 +30,7 @@ been supplied to this tracker.
   Linux image verification on GitHub's runner.
 - Ticket 02's [container checks and CI workflow](../../docs/container-verification.md)
   are implemented on `implement/railway-ticket-02` in [PR #5](https://github.com/srombs/nasa_rag/pull/5).
-  Local tests and hosted Linux image/runtime verification pass. Linux process and
-  container memory are recorded with synthetic-fixture/probe limits. The full
+  Local tests and hosted Linux image/runtime verification pass. The full
   [Railway dashboard guide](../../docs/railway-deployment.md) is delivered by ticket 03.
 - The user confirmed the Railway deployment is complete on 2026-11-06.
   The agent has not inspected its configuration or collected hosted verification

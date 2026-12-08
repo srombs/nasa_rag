@@ -4,6 +4,7 @@ import sys
 import types
 
 import numpy as np
+import pytest
 
 from eval import (
     run_bm25_retrieval_evaluation,
@@ -1213,7 +1214,7 @@ def test_run_both_searches_returns_independent_rankings() -> None:
     assert rewritten_query == "ISS research rewritten"
 
 
-def test_both_searches_prints_the_retrieval_plan_and_reranked_results(
+def test_default_search_prints_the_retrieval_plan_and_reranked_results(
     monkeypatch, capsys
 ) -> None:
     loaded_retriever = types.SimpleNamespace(
@@ -1245,7 +1246,7 @@ def test_both_searches_prints_the_retrieval_plan_and_reranked_results(
     monkeypatch.setattr(
         sys,
         "argv",
-        ["semantic_search.py", "What powers the ISS?", "--both-searches"],
+        ["semantic_search.py", "What powers the ISS?"],
     )
 
     semantic_search.main()
@@ -1265,6 +1266,125 @@ def test_both_searches_prints_the_retrieval_plan_and_reranked_results(
     assert output.index("BM25 results:") < output.index("RRF results:")
     assert output.index("RRF results:") < output.index("Reranked results:")
     assert output.index("Reranked results:") < output.index("Model costs (search;")
+
+
+@pytest.mark.parametrize("mode", [None, "--faiss-search", "--bm25-search"])
+@pytest.mark.parametrize("generate_answer", [False, True])
+def test_search_modes_use_their_results_for_optional_answers(
+    monkeypatch, capsys, mode, generate_answer
+) -> None:
+    question = "What powers the ISS?"
+    source_file = "iss.txt"
+    faiss_chunk = DocumentChunk(
+        source_file, 0, "semantic", [1.0], similarity=0.8, rrf_score=0.03
+    )
+    bm25_chunk = DocumentChunk(source_file, 1, "keyword", [1.0])
+    reranked_chunk = DocumentChunk(source_file, 2, "reranked", [1.0])
+    expected_chunks = {
+        None: [reranked_chunk],
+        "--faiss-search": [faiss_chunk],
+        "--bm25-search": [bm25_chunk],
+    }
+    loaded_retriever = types.SimpleNamespace(
+        validate_source_file_filter=lambda source: None
+    )
+
+    def load_retriever(chunk_size, overlap_size):
+        assert (chunk_size, overlap_size) == (200, 50)
+        return loaded_retriever
+
+    monkeypatch.setattr(semantic_search, "load_retriever", load_retriever)
+
+    def infer(query):
+        assert mode is None, "Single-method search must skip retrieval planning."
+        assert query == question
+        return RetrievalPlan("ISS electrical power", "hubble.txt")
+
+    monkeypatch.setattr(
+        semantic_search,
+        "RetrievalPlanner",
+        lambda: types.SimpleNamespace(infer=infer),
+    )
+    calls = []
+
+    def check_search(query, search_retriever, kwargs, selected_mode):
+        assert query == question
+        assert search_retriever is loaded_retriever
+        assert kwargs["top_k"] == 3
+        assert kwargs["source_file_filter"] == source_file
+        calls.append(selected_mode)
+
+    def hybrid(query, search_retriever, **kwargs):
+        check_search(query, search_retriever, kwargs, None)
+        assert kwargs["search_query"] == "ISS electrical power"
+        return (
+            [faiss_chunk],
+            [BM25SearchResult(1.0, bm25_chunk)],
+            [faiss_chunk],
+            [RerankResult(reranked_chunk, 0.9, "Relevant")],
+            "ISS electrical power",
+        )
+
+    def faiss(query, search_retriever, **kwargs):
+        check_search(query, search_retriever, kwargs, "--faiss-search")
+        return [faiss_chunk]
+
+    def bm25(query, search_retriever, **kwargs):
+        check_search(query, search_retriever, kwargs, "--bm25-search")
+        return [BM25SearchResult(1.0, bm25_chunk)]
+
+    answer_calls = []
+
+    def answer(query, chunks):
+        assert query == question
+        assert chunks == expected_chunks[mode]
+        answer_calls.append(query)
+        return "Solar panels."
+
+    monkeypatch.setattr(semantic_search, "run_both_searches", hybrid)
+    monkeypatch.setattr(semantic_search, "run_embedded_search", faiss)
+    monkeypatch.setattr(semantic_search, "run_bm25_search", bm25)
+    monkeypatch.setattr(semantic_search, "generate_rag_answer", answer)
+    arguments = [
+        "nasa-rag", question, "--top-k", "3", "--source-file", source_file,
+        "--chunk-size", "200", "--overlap-size", "50",
+    ]
+    if mode:
+        arguments.append(mode)
+    if generate_answer:
+        arguments.append("--generate-answer")
+    monkeypatch.setattr(sys, "argv", arguments)
+
+    semantic_search.main()
+
+    assert calls == [mode]
+    assert answer_calls == ([question] if generate_answer else [])
+    output = capsys.readouterr().out
+    assert ("Answer: Solar panels." in output) == generate_answer
+    assert ("Reranked results:" in output) == (mode is None)
+
+
+@pytest.mark.parametrize(
+    "flags",
+    [
+        ["--faiss-search", "--bm25-search"],
+        ["--both-searches"],
+    ],
+)
+def test_invalid_search_modes_exit_before_loading_documents(
+    monkeypatch, capsys, flags
+) -> None:
+    def unexpected_load(*_args):
+        raise AssertionError("Invalid arguments must not load or embed documents.")
+
+    monkeypatch.setattr(semantic_search, "load_retriever", unexpected_load)
+    monkeypatch.setattr(sys, "argv", ["nasa-rag", "ISS power", *flags])
+
+    with pytest.raises(SystemExit) as error:
+        semantic_search.main()
+
+    assert error.value.code == 2
+    assert "error:" in capsys.readouterr().err
 
 
 def test_embed_texts_returns_a_float32_matrix(monkeypatch) -> None:

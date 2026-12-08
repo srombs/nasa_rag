@@ -160,15 +160,15 @@ def generate_rag_answer(question: str, results: Sequence[DocumentChunk]) -> str:
 
 @report_run_costs("search")
 def main() -> None:
-    """Run a semantic search from the command line."""
+    """Run hybrid search unless a single search method is requested."""
     logging.basicConfig(
         level=logging.INFO,
         format="%(levelname)s | %(name)s | %(message)s",
     )
     parser = argparse.ArgumentParser(
-        description="Search the NASA text documents semantically."
+        description="Search NASA documents with FAISS and BM25, then rerank results."
     )
-    parser.add_argument("query", help="The question or search phrase to embed.")
+    parser.add_argument("query", help="The question or search phrase.")
     parser.add_argument(
         "--chunk-size",
         type=int,
@@ -185,7 +185,10 @@ def main() -> None:
         "--top-k",
         type=int,
         default=TOP_K,
-        help=f"Number of chunks to return (default: {TOP_K}).",
+        help=(
+            f"FAISS or BM25 result count (default: {TOP_K}). "
+            "Hybrid mode still fuses and reranks up to ten candidates."
+        ),
     )
     parser.add_argument(
         "--generate-answer",
@@ -194,23 +197,23 @@ def main() -> None:
     )
     search_mode = parser.add_mutually_exclusive_group()
     search_mode.add_argument(
+        "--faiss-search",
+        action="store_true",
+        help="Use only FAISS semantic search, without fusion or reranking.",
+    )
+    search_mode.add_argument(
         "--bm25-search",
         action="store_true",
-        help="Rank chunks with BM25 scores without embedding the query.",
+        help="Use only BM25 keyword search, without fusion or reranking.",
     )
     parser.add_argument(
         "--source-file",
         help="Restrict FAISS and BM25 results to this source file, such as iss.txt.",
     )
-    search_mode.add_argument(
-        "--both-searches",
-        action="store_true",
-        help="Print FAISS, BM25, and reciprocal-rank-fusion rankings.",
-    )
     args = parser.parse_args()
 
     retriever = load_retriever(args.chunk_size, args.overlap_size)
-    if args.both_searches:
+    if not (args.faiss_search or args.bm25_search):
         retrieval_plan = RetrievalPlanner().infer(args.query)
         retriever.validate_source_file_filter(retrieval_plan.source_file_filter)
         (
@@ -248,23 +251,23 @@ def main() -> None:
         ranked_chunks = [result.chunk for result in rerank_results]
     else:
         print(f"Question: {args.query}")
-    if not args.both_searches and args.bm25_search:
-        bm25_results = run_bm25_search(
-            args.query,
-            retriever,
-            top_k=args.top_k,
-            source_file_filter=args.source_file,
-        )
-        print_bm25_results(bm25_results)
-        ranked_chunks = [result.chunk for result in bm25_results]
-    elif not args.both_searches:
-        ranked_chunks = run_embedded_search(
-            args.query,
-            retriever,
-            top_k=args.top_k,
-            source_file_filter=args.source_file,
-        )
-        print_ranked_chunks(ranked_chunks, top_k=args.top_k)
+        if args.bm25_search:
+            bm25_results = run_bm25_search(
+                args.query,
+                retriever,
+                top_k=args.top_k,
+                source_file_filter=args.source_file,
+            )
+            print_bm25_results(bm25_results)
+            ranked_chunks = [result.chunk for result in bm25_results]
+        else:
+            ranked_chunks = run_embedded_search(
+                args.query,
+                retriever,
+                top_k=args.top_k,
+                source_file_filter=args.source_file,
+            )
+            print_ranked_chunks(ranked_chunks, top_k=args.top_k)
     if args.generate_answer:
         print(f"\nAnswer: {generate_rag_answer(args.query, ranked_chunks)}")
 

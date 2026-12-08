@@ -19,7 +19,7 @@ assert '/app/.venv/' in nasa_rag.web.__file__
 assert sorted(p.name for p in data_directory().glob('*.txt')) == [
     'hubble.txt', 'iss.txt', 'nasa_overview.txt', 'space_shuttle.txt'
 ]
-assert all(importlib.util.find_spec(p) is None for p in ('pytest', 'ruff', 'psutil'))
+assert all(importlib.util.find_spec(p) is None for p in ('pytest', 'ruff'))
 assert not Path('/data/cache').exists()
 assert not Path('/data/logs').exists()
 print('Installed package, FAISS, bundled documents, and import isolation: OK')
@@ -81,15 +81,6 @@ def main():
         "controller_platform": platform.platform(),
         "production_command": command,
         "provider_mode": "mocked_http; container network disabled",
-        "measurement_notes": [
-            "Process RSS is sampled every 0.01s; peaks are sampled lower bounds.",
-            "OS process peaks include startup and are lifetime high-water marks.",
-            "Container cgroup includes the probe, page cache, and server.",
-            "Unreadable container counters are null/pending, never zero.",
-            "Synthetic 1536-dimensional embeddings; no cold ingestion measured.",
-            "Mock latency/output are not real provider or Railway capacity evidence.",
-            "Two seconds of idle per phase; no sustained-traffic measurement.",
-        ],
         "runs": [],
     }
     try:

@@ -331,10 +331,10 @@ HTTP library logs. Existing CLI logging behavior is preserved; logger
 configuration is restored when the app shuts down. Keep `--no-access-log` to avoid
 a second Uvicorn access log containing raw request URLs.
 
-See [runtime verification and measured RAM evidence](web-runtime-verification.md)
-for a repeatable offline server/profile command, persisted-cache restart checks,
-the provisional local memory report, and rough Railway hosting costs with
-explicit resource assumptions and plan minimums.
+See [container verification](container-verification.md) for offline startup,
+HTTP, shutdown, and persisted-cache restart checks.
+The [Railway deployment guide](railway-deployment.md#rough-monthly-railway-hosting-budget)
+includes historical hosting-budget examples with explicit resource assumptions.
 Real model benchmarks, portfolio/proxy integration, and deployment require
 separate authorization.
 

@@ -13,7 +13,10 @@ uv run nasa-rag "What powers the ISS?" --generate-answer
 ```
 
 `uv run python semantic_search.py "What powers the ISS?" --top-k 3` remains
-available and accepts the same flags. Installed outside the source checkout,
+available and accepts the same flags. Both commands use FAISS and BM25 together,
+then fuse and rerank the results. Use `--faiss-search` or `--bm25-search` to
+select one method. Add `--generate-answer` to generate an answer.
+Installed outside the source checkout,
 the command stores caches in `~/.cache/nasa_rag` and cost logs in
 `~/.local/state/nasa_rag/model_costs.jsonl`.
 
@@ -48,8 +51,8 @@ The CLI creates an exact inner-product FAISS index from the document matrix.
 Query embeddings are also converted to one-row, L2-normalized matrices.
 The default FAISS index is persisted in `cache/faiss/document_100_20.index` and
 reused when it matches the current document matrix.
-The CLI searches the index with the normalized query matrix and returns the
-top 30 matching chunks by default.
+FAISS searches the index with the normalized query matrix. The CLI prints
+up to 30 results per search method, then fuses and reranks up to ten candidates.
 `Retriever` owns document loading and delegates vector indexing and search
 to its `FaissRetriever`, and raw token indexing to its `BM25Retriever`, which
 uses `tokenize_text` and includes every word.
@@ -142,11 +145,19 @@ BM25 retrieval returns `BM25SearchResult(score, chunk)` objects.
 Compare FAISS, BM25, and reciprocal-rank-fusion rankings in one run with:
 
 ```bash
-uv run python semantic_search.py "What powers the ISS?" --both-searches --top-k 3
+uv run python semantic_search.py "What powers the ISS?" --top-k 3
 ```
 
 This prints the requested FAISS and BM25 result counts, then the top 10 RRF
 results by default, followed by model-reranked RRF results.
+
+Use FAISS alone with:
+
+```bash
+uv run nasa-rag "What powers the ISS?" --faiss-search --top-k 3
+```
+
+The former `--both-searches` argument has been removed. Hybrid search is the default.
 
 `Retriever.search_rrf(query, top_k, rrf_k=60)` fuses FAISS and BM25 rankings
 with `1 / (rrf_k + rank)` and stores the combined value in `chunk.rrf_score`.
@@ -166,7 +177,7 @@ python -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
 python -m pip install -e ".[dev]"
-nasa-rag
+nasa-rag "What powers the ISS?"
 ```
 
 ## Development
@@ -221,9 +232,9 @@ and retaining document embeddings on a persistent volume.
 For private hosting, follow [the Railway dashboard deployment guide](docs/railway-deployment.md),
 including CI gating, runtime variables, persistent cache checks, and recovery.
 
-See the [rough Railway hosting budget](docs/web-runtime-verification.md#rough-monthly-railway-hosting-budget)
-for current pricing, measured local RAM, resource assumptions, and monthly
-examples including the Hobby plan minimum.
+See the [rough Railway hosting budget](docs/railway-deployment.md#rough-monthly-railway-hosting-budget)
+for historical pricing, resource assumptions, and monthly examples including
+the Hobby plan minimum.
 
 The [FastAPI demo tickets](.scratch/fastapi-demo/README.md) and
 [Railway deployment tickets](.scratch/railway-deployment/README.md) are complete.

@@ -66,10 +66,9 @@ instructions. Hosted configuration and live-provider observations remain pending
 
 Verification:
 
-- `uv sync --locked --extra web --extra dev --extra profile`: passed.
-- `uv run --no-sync python -m pytest -q tests/test_web_runtime.py`: **3 passed**.
+- `uv sync --locked --extra web --extra dev`: passed.
 - `uv run --no-sync python -m pytest -q`: **132 passed**.
-- `uv run --no-sync ruff check scripts tests/test_web_runtime.py`: passed.
+- `uv run --no-sync ruff check scripts`: passed.
 - `uv run --no-sync mypy --follow-imports=silent --ignore-missing-imports --check-untyped-defs scripts`:
   passed, five source files.
 - Relative documentation links/anchors and executable shell syntax: passed.

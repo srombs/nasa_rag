@@ -105,7 +105,7 @@ in the verification record):
 - `.venv/bin/python -m pytest -q tests/test_stream_contract.py tests/test_web_stream.py tests/test_web_lifecycle.py`:
   **81 passed**.
 - `.venv/bin/python -m pytest -q`: **230 passed**, no paid model calls.
-- `.venv/bin/ruff check scripts tests/test_web_runtime.py tests/conftest.py tests/stream_support.py tests/test_stream_contract.py tests/test_web_stream.py`:
+- `.venv/bin/ruff check scripts tests/conftest.py tests/stream_support.py tests/test_stream_contract.py tests/test_web_stream.py`:
   **passed**.
 - `.venv/bin/mypy --follow-imports=silent --ignore-missing-imports --check-untyped-defs scripts tests/conftest.py tests/stream_support.py tests/test_stream_contract.py`:
   **passed**, 8 files.

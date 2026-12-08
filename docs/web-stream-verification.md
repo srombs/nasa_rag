@@ -8,9 +8,9 @@ Providers are mocked; no paid model calls, deployment, or website changes occur.
 From the repository root, install the locked optional dependencies and run:
 
 ```sh
-uv sync --locked --extra web --extra dev --extra profile
+uv sync --locked --extra web --extra dev
 uv run --no-sync python -m pytest -q tests/test_stream_contract.py tests/test_web_stream.py tests/test_web_lifecycle.py
-uv run --no-sync ruff check scripts tests/test_web_runtime.py tests/conftest.py tests/stream_support.py tests/test_stream_contract.py tests/test_web_stream.py
+uv run --no-sync ruff check scripts tests/test_container_check.py tests/conftest.py tests/stream_support.py tests/test_stream_contract.py tests/test_web_stream.py
 uv run --no-sync mypy --follow-imports=silent --ignore-missing-imports --check-untyped-defs scripts tests/conftest.py tests/stream_support.py tests/test_stream_contract.py
 uv run --no-sync python -m pytest -q
 git diff --check
@@ -33,7 +33,7 @@ Explicit regeneration instructions live beside the fixtures.
 | Real failure and citation behavior | Outcome fixtures cover malformed rerank output after one successful candidate, a sanitized 502 equivalent, skipped later stages, citation warning text, no-citation success, valid citations, and unknown usage/cost. Existing stream tests retain full-ranking fusion, original question/answer preservation, validated model outputs, usage/pricing, and all three citation outcomes. |
 | Early progress and heartbeat | Existing loopback tests receive a candidate before a later candidate finishes and receive an active stage plus heartbeat while generation is blocked. These are incremental observations, not collected-body timing claims. |
 | Detachment and buffering | Existing HTTP/ASGI lifecycle tests deterministically exercise disconnect/cancellation, slow/absent consumers on either side of the exact 64-event queue bound, failed terminal delivery, serialization/encoding failure, terminal/deadline ordering, late provider exceptions/accounting, recovery on both routes, and shutdown waiting for work. ASGI backpressure checks supplement TCP checks without relying on OS send-buffer size. |
-| Compatibility | The full suite includes legacy JSON/health behavior, both-route admission/trust/deadline/disconnect handling, CLI/library callers, evaluation runners, retrieval/reranking, citation validation/warnings, pricing, and mocked runtime profiling. Production pipeline code and rates are unchanged by ticket 06. |
+| Compatibility | The full suite includes legacy JSON/health behavior, both-route admission/trust/deadline/disconnect handling, CLI/library callers, evaluation runners, retrieval/reranking, citation validation/warnings, and pricing. Production pipeline code and rates are unchanged by ticket 06. |
 
 The [public fixture directory](fixtures/search-stream-v1/README.md) includes six
 SSE examples and one JSON rejection, with generation/check commands. The

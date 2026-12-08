@@ -69,7 +69,7 @@ application behavior. Preserve the current RAG pipeline and CLI.
 | Scale | One replica in one region and one Uvicorn worker, preserving the existing admission controls. |
 | Storage | Attach the persistent `/data` volume before the first runtime start; verify the process can write its cache and ledger. |
 | Network | Keep public domains and TCP proxies absent initially. Verify private connectivity uses the listener's supported address family. |
-| Capacity | Select CPU/memory limits using Linux/container measurements and startup/request peak headroom; local macOS RSS is provisional evidence. |
+| Capacity | Select CPU/memory limits using Railway service metrics and allow headroom for startup/request peaks. |
 | Hosting lifecycle | Document the chosen region and sleep/always-on setting during dashboard setup. Docker packaging does not decide these. |
 
 The operator supplies the runtime key in Railway's Variables tab. Record safe
